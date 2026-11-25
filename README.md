@@ -13,6 +13,7 @@
 - [4. 파이프라인](#-4-파이프라인)  
 - [5. 요구사항 대응표](#-5-요구사항-대응표)  
 - [6. 데이터 준비](#-6-데이터-준비)  
+- [7. 한눈에 보는 노트북](#-7-한눈에-보는-노트북)  
 
 <br><br>
 
@@ -36,9 +37,10 @@ learn_ai_cv_opencv_photo/
 │   ├── plotting.py          # matplotlib 한글 폰트 설정
 │   ├── synthetic.py         # 동작 확인용 합성 이미지 6장 생성
 │   └── photo_factory.py     # 과제용 합성 테스트 사진 20장 + 정답 꼭짓점 생성
+├── notebooks/               # 전체 순서를 그림으로 따라가는 주피터 노트북
 ├── images/                  # 테스트 이미지 20장 + metadata.csv (generate 로 생성 또는 직접 촬영)
 ├── reports/
-│   ├── analysis_report.md   # 분석 보고서 (템플릿)
+│   ├── analysis_report.md   # 분석 보고서 (완성, 20장 결과 기반)
 │   └── auto/                # 프로그램이 자동 생성하는 표/그래프
 ├── outputs/                 # 스캔 결과 이미지 (git 제외)
 └── docs/requirement.md      # 과제 요구사항
@@ -104,6 +106,9 @@ uv sync
 | EDA (히스토그램, 쉬움/어려움 비교, 어두운 이미지 설명) | `scanner/eda.py` |  
 | 20장 성공 여부 + 조건별 성공률 표 | `scanner/evaluate.py` evaluate |  
 | 파라미터 딜레마 데이터 | `scanner/evaluate.py` sweep |  
+| 실패 원인 분석 (단계별 비교 그림) | `scanner/evaluate.py` `_failure_row` → `reports/auto/failure_cases.jpg` |  
+| 규칙 추가 실험 (CLAHE) | `--clahe 2.0` 옵션, `scanner/pipeline.py` preprocess |  
+| 분석 보고서 | [reports/analysis_report.md](reports/analysis_report.md) |  
 | GUI 불가 환경 대체 (imwrite + 명령줄/설정 파일) | `--no-gui`, `--config` |  
 | 보너스1 컨볼루션 직접 구현 + 속도 비교 | `scanner/convolution.py` |  
 | 보너스2 종횡비 자동 보정 | `scanner/geometry.py` output_size |  
@@ -118,3 +123,18 @@ uv sync
 - 사진 20장을 `images/` 에 넣고 → `init` → `metadata.csv` 조건 입력 → `annotate` → `batch` / `sweep` / `eda` 순서로 실행  
 - 현재 `images/` 에는 `generate` 로 만든 합성 테스트셋 20장이 들어 있다. 정답 꼭짓점과 촬영 조건이 이미 기록되어 있어 바로 `batch` 를 실행할 수 있다.  
 - 실제 사진으로 바꾸려면 합성 사진을 지우고 직접 찍은 사진을 넣은 뒤 `init` 부터 진행한다.  
+
+<br><br>
+
+## 🟢 7. 한눈에 보는 노트북  
+
+- [notebooks/20_문서스캐너_한눈에_보기.ipynb](notebooks/20_문서스캐너_한눈에_보기.ipynb)  
+- 사진 한 장으로 1~11단계(읽기 → 흑백 → 블러 → Canny → 팽창 → 윤곽선 → 꼭짓점 → 정렬 → 펴기 → 이진화)를 그림으로 따라간 뒤, 20장 시험, 실패 원인, 히스토그램, 파라미터 딜레마, 규칙 추가(CLAHE) 실험, 결론까지 이어진다.  
+- 실행 결과가 저장되어 있어 GitHub 에서 열기만 해도 그림을 볼 수 있다.  
+- 직접 실행: VS Code 에서 열고 커널로 `.venv` 선택 후 위에서부터 `Shift + Enter`  
+- 터미널에서 한 번에 다시 실행  
+
+```bash
+uv run jupyter nbconvert --to notebook --execute --inplace notebooks/20_문서스캐너_한눈에_보기.ipynb
+```
+
