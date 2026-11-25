@@ -1,6 +1,6 @@
 # 🟩 평가 결과 (자동 생성)
 
-- 파라미터: `{'blur_kernel': 5, 'canny_low': 50, 'canny_high': 150, 'dilate_iter': 1, 'min_area_ratio': 0.1, 'approx_eps_ratios': [0.02, 0.03, 0.04, 0.05], 'process_height': 800, 'thresh_block': 21, 'thresh_c': 10, 'orientation': 'portrait'}`
+- 파라미터: `{'blur_kernel': 5, 'canny_low': 50, 'canny_high': 150, 'dilate_iter': 1, 'min_area_ratio': 0.1, 'approx_eps_ratios': [0.02, 0.03, 0.04, 0.05], 'process_height': 800, 'thresh_block': 21, 'thresh_c': 10, 'orientation': 'portrait', 'clahe_clip': 0.0}`
 - 성공 기준: 4꼭짓점 최대 오차 ≤ 대각선의 3% (정답 좌표가 있을 때 자동 판정)
 - 부분 성공: 꼭짓점은 맞지만 종횡비가 실제 대비 5% 초과 차이
 - 미검증(detected): 정답 좌표/수동 판정이 없어 '검출됨'만 확인된 상태
@@ -69,3 +69,7 @@
 ## 🟢 6. 모아보기
 
 ![contact sheet](contact_sheet.jpg)
+
+## 🟢 7. 실패/부분 성공 단계별 비교
+
+![failure cases](failure_cases.jpg)

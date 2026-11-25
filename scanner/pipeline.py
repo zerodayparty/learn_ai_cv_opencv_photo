@@ -59,8 +59,10 @@ def resize_for_processing(image: np.ndarray, target_h: int) -> tuple[np.ndarray,
     return small, scale  # 축소본과 배율 반환
 
 
-def preprocess(image: np.ndarray, blur_kernel: int) -> tuple[np.ndarray, np.ndarray]:  # 전처리 단계
+def preprocess(image: np.ndarray, blur_kernel: int, clahe_clip: float = 0.0) -> tuple[np.ndarray, np.ndarray]:  # 전처리 단계
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)  # 컬러(3채널)를 밝기(1채널)로 변환
+    if clahe_clip > 0:  # 추가 규칙(CLAHE)을 켰으면
+        gray = cv2.createCLAHE(clipLimit=clahe_clip, tileGridSize=(8, 8)).apply(gray)  # 8x8 구역별로 대비를 끌어올림 (clipLimit = 과하게 올리지 않는 상한)
     k = blur_kernel if blur_kernel % 2 == 1 else blur_kernel + 1  # 커널은 반드시 홀수
     blurred = cv2.GaussianBlur(gray, (k, k), 0) if k > 1 else gray.copy()  # 가우시안 필터와 컨볼루션해 노이즈 제거
     return gray, blurred  # 그레이와 블러 결과 반환
@@ -103,7 +105,7 @@ def postprocess(warped: np.ndarray, block: int, c: int) -> np.ndarray:  # 후처
 def run_pipeline(image: np.ndarray, params: ScanParams) -> ScanResult:  # 전체 파이프라인 실행
     p = params.normalized()  # 파라미터 값 검증
     small, scale = resize_for_processing(image, p.process_height)  # 속도를 위해 축소
-    gray, blurred = preprocess(small, p.blur_kernel)  # 1) 전처리
+    gray, blurred = preprocess(small, p.blur_kernel, p.clahe_clip)  # 1) 전처리 (clahe_clip > 0 이면 대비 평탄화 규칙 추가)
     edges = detect_edges(blurred, p.canny_low, p.canny_high, p.dilate_iter)  # 2) 엣지 검출
     quad, candidates, info = find_document_quad(edges, p)  # 3) 윤곽선에서 사각형 찾기
     vis = small.copy()  # 시각화용 복사본

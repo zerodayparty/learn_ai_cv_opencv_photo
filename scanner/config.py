@@ -26,6 +26,7 @@ class ScanParams:  # 문서 스캔 파이프라인의 모든 조절 가능한 �
     thresh_block: int = 21  # 적응형 이진화의 주변 영역 크기 (홀수)
     thresh_c: int = 10  # 적응형 이진화에서 평균에서 빼는 상수 (클수록 더 하얗게)
     orientation: str = "portrait"  # 결과 방향: portrait(세로) / landscape(가로) / auto(검출 그대로)
+    clahe_clip: float = 0.0  # 추가 규칙 실험용 CLAHE 대비 상한 (0 = 사용 안 함, 2.0 정도가 보통)
 
     def normalized(self) -> "ScanParams":  # 잘못된 값을 올바른 값으로 고쳐서 돌려줌
         p = ScanParams(**asdict(self))  # 자기 자신을 복사 (원본은 건드리지 않음)
@@ -35,6 +36,7 @@ class ScanParams:  # 문서 스캔 파이프라인의 모든 조절 가능한 �
         p.canny_low = max(0, int(p.canny_low))  # 낮은 임계값은 음수가 될 수 없음
         p.canny_high = max(p.canny_low + 1, int(p.canny_high))  # 높은 임계값은 낮은 값보다 커야 함
         p.thresh_block = max(3, int(p.thresh_block))  # 이진화 블록은 최소 3
+        p.clahe_clip = max(0.0, float(p.clahe_clip))  # CLAHE 상한은 음수가 될 수 없음
         if p.thresh_block % 2 == 0:  # 이진화 블록도 홀수여야 하므로
             p.thresh_block += 1  # 짝수면 1을 더함
         return p  # 고쳐진 설정 반환

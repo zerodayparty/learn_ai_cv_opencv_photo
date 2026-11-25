@@ -88,12 +88,25 @@ def _contact_sheet(items: list[tuple[str, str, np.ndarray]], path: Path, cell_h:
     save_image(path, np.vstack(rows))  # 세로로 쌓아 저장
 
 
+def _failure_row(name: str, status: str, rec: Record, res, cell_h: int = 360) -> np.ndarray:  # 실패 사진 1장을 [원본+정답 | 엣지 | 윤곽선] 한 줄로
+    orig = res.resized.copy()  # 처리용 축소 원본
+    gt = rec.gt_corners  # 정답 꼭짓점 (원본 해상도)
+    if gt is not None:  # 정답이 있으면
+        cv2.polylines(orig, [(gt / res.scale).astype(np.int32)], True, (255, 0, 255), 3)  # 축소 배율로 나눠 보라색 정답 사각형 그리기
+    edges = cv2.cvtColor(res.edges, cv2.COLOR_GRAY2BGR)  # 엣지를 3채널로 (옆에 붙이기 위해)
+    panels = [cv2.resize(im, (int(im.shape[1] * cell_h / im.shape[0]), cell_h)) for im in (orig, edges, res.contour_vis)]  # 같은 높이로 축소
+    row = np.hstack(panels)  # 가로로 이어 붙이기
+    row = cv2.copyMakeBorder(row, 30, 4, 0, 0, cv2.BORDER_CONSTANT, value=(40, 40, 40))  # 위쪽 제목 띠
+    cv2.putText(row, f"{name} [{status}]  original+GT(purple) | edges | contours", (5, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)  # 제목 글씨
+    return row  # 한 줄 반환
+
+
 def evaluate(params: ScanParams, folder: Path = IMAGES_DIR, out_dir: Path = OUTPUT_DIR / "batch", report_dir: Path = GENERATED_DIR) -> list[dict]:  # 일괄 평가
     records = load_records(folder, folder / "metadata.csv")  # 이미지 + 메타데이터
     if not records:  # 이미지가 없으면
         print("[evaluate] images/ 폴더에 이미지가 없습니다.")  # 안내
         return []  # 빈 결과
-    results, sheet = [], []  # 결과 표와 모아보기 목록
+    results, sheet, failures = [], [], []  # 결과 표 / 모아보기 / 실패 단계 모음
     for rec in records:  # 이미지마다
         res = run_pipeline(load_image(rec.path), params)  # 파이프라인 실행
         j = judge(rec, res)  # 성공 판정
@@ -105,6 +118,8 @@ def evaluate(params: ScanParams, folder: Path = IMAGES_DIR, out_dir: Path = OUTP
         row = {"filename": rec.name, **{k: rec.row.get(k, "") for k in ("category", "lighting", "angle", "background", "doc_type")}, **j, **res.info}  # 결과 한 줄
         results.append(row)  # 목록에 추가
         sheet.append((stem, j["status"], res.contour_vis))  # 모아보기에 추가
+        if j["status"] in ("fail", "partial"):  # 실패/부분 성공이면
+            failures.append(_failure_row(stem, j["status"], rec, res))  # 단계별 비교 줄 추가
         print(f"  {rec.name:<28} {j['status']:<10} ({j['judged_by']}) err={j['corner_err_ratio']}")  # 진행 출력
     report_dir.mkdir(parents=True, exist_ok=True)  # 보고서 폴더 생성
     keys = sorted({k for r in results for k in r}, key=lambda k: list(results[0]).index(k) if k in results[0] else 99)  # 모든 열 이름
@@ -113,6 +128,9 @@ def evaluate(params: ScanParams, folder: Path = IMAGES_DIR, out_dir: Path = OUTP
         w.writeheader()  # 머리줄
         w.writerows(results)  # 모든 줄
     _contact_sheet(sheet, report_dir / "contact_sheet.jpg")  # 모아보기 이미지 저장
+    if failures:  # 실패 사례가 있으면
+        width = max(f.shape[1] for f in failures)  # 가장 넓은 줄 너비
+        save_image(report_dir / "failure_cases.jpg", np.vstack([cv2.copyMakeBorder(f, 0, 0, 0, width - f.shape[1], cv2.BORDER_CONSTANT, value=(40, 40, 40)) for f in failures]))  # 너비를 맞춰 세로로 쌓아 저장
     by = lambda col: {k: [r for r in results if (r.get(col) or "") == k] for k in {r.get(col) or "" for r in results}}  # 열 기준 그룹 함수
     md = ["# 🟩 평가 결과 (자동 생성)", "", f"- 파라미터: `{params.to_dict()}`",  # 문서 머리
           f"- 성공 기준: 4꼭짓점 최대 오차 ≤ 대각선의 {CORNER_TOL * 100:.0f}% (정답 좌표가 있을 때 자동 판정)",  # 기준 1
@@ -124,7 +142,8 @@ def evaluate(params: ScanParams, folder: Path = IMAGES_DIR, out_dir: Path = OUTP
           "", "## 🟢 5. 이미지별 결과", "", "| 파일 | 조건 | 상태 | 판정 | 꼭짓점 오차(대각선 비) | 종횡비 오차 | 큰 윤곽선 수 |", "| --- | --- | --- | --- | --- | --- | --- |"]  # 이미지별 표 머리
     for r in results:  # 이미지마다
         md.append(f"| {r['filename']} | {r.get('category', '')} | {r['status']} | {r['judged_by']} | {r['corner_err_ratio']} | {r['aspect_err']} | {r.get('contours_big', '')} |")  # 한 줄
-    md += ["", "## 🟢 6. 모아보기", "", "![contact sheet](contact_sheet.jpg)", ""]  # 모아보기 이미지 링크
+    md += ["", "## 🟢 6. 모아보기", "", "![contact sheet](contact_sheet.jpg)", "",  # 모아보기 이미지 링크
+           "## 🟢 7. 실패/부분 성공 단계별 비교", "", "![failure cases](failure_cases.jpg)", ""]  # 실패 단계 이미지 링크
     (report_dir / "evaluation_summary.md").write_text("\n".join(md), encoding="utf-8")  # 마크다운 저장
     print(f"[evaluate] 저장: {report_dir / 'evaluation_summary.md'}")  # 완료 안내
     return results  # 결과 반환

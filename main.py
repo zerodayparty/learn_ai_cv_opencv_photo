@@ -32,10 +32,11 @@ def _add_param_args(p: argparse.ArgumentParser) -> None:  # 파라미터 관련 
     p.add_argument("--block", type=int, dest="thresh_block", help="적응형 이진화 블록 크기 (홀수)")  # 이진화 블록
     p.add_argument("--c", type=int, dest="thresh_c", help="적응형 이진화 상수 C")  # 이진화 상수
     p.add_argument("--orientation", choices=["portrait", "landscape", "auto"], help="결과 방향 (기본 portrait)")  # 결과 방향
+    p.add_argument("--clahe", type=float, dest="clahe_clip", help="추가 규칙 실험: CLAHE 대비 상한 (0=끔, 예: 2.0)")  # CLAHE 규칙
 
 
 def _params_from(args: argparse.Namespace):  # 인자에서 ScanParams 생성
-    keys = ["blur_kernel", "canny_low", "canny_high", "dilate_iter", "min_area_ratio", "thresh_block", "thresh_c", "orientation"]  # 파라미터 이름 목록
+    keys = ["blur_kernel", "canny_low", "canny_high", "dilate_iter", "min_area_ratio", "thresh_block", "thresh_c", "orientation", "clahe_clip"]  # 파라미터 이름 목록
     return load_params(args.config, **{k: getattr(args, k, None) for k in keys})  # 파일 + 명령줄 값 합치기
 
 
